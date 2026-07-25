@@ -4,11 +4,12 @@
 
 #include "kernel/types.h"
 #include "kernel/stat.h"
+#include "kernel/param.h"
 #include "user/user.h"
 #include "kernel/fs.h"
 #include "kernel/fcntl.h"
 
-void find(char *path, char *filename)
+void find(char *path, char *filename, int do_exec, int exec_argc, char **exec_args)
 {
     int fd, path_len, file_len;
     char buf[256];
@@ -91,12 +92,69 @@ void find(char *path, char *filename)
     }
 }
 
+// void find_exec(char *path, char *filename, int exec_argc, char **exec_args)
+// {
+//     // keep executing find
+//     // for each time it prints to std output, append to exec_args[exec_argc]
+//     // fork and exec
+//     int p[2];
+//     pipe(p);
+
+//     char buf[256];
+
+//     if (fork() == 0) // child (exec)
+//     {
+//         close(0);    // std input
+//         dup(p[0]);   // read become std input
+//         close(p[0]); // read end
+//         close(p[1]); // write end
+//         // exec every line
+
+//         while (read(0, buf, sizeof(buf)) > 0)
+//         {
+//             exec_args[exec_argc] = buf;
+//             exec(exec_args[0], exec_args);
+//         }
+//     }
+//     else // parent
+//     {
+//         close(1);  // std output
+//         dup(p[1]); // std output goes to write
+//         close(p[0]);
+//         close(p[1]);
+//         find(path, filename);
+//         wait(0);
+//     }
+//     return;
+// }
+
 int main(int argc, char *argv[])
 {
-    if (argc != 3)
+    int exec_argc;
+    char *exec_args[MAXARG];
+
+    if (argc < 3)
     {
-        fprintf(2, "Usage: find [path] [filename]\n");
+        fprintf(2, "Usage: find <path> <filename>\n");
         exit(1);
+    }
+    else if (argc > 3)
+    {
+        if (strcmp(argv[3], "-exec") == 0)
+        {
+            exec_argc = argc - 4;
+            for (int i = 0; i < exec_argc; i++)
+            {
+                exec_args[i] = argv[i + 4];
+            }
+            find_exec(argv[1], argv[2], exec_argc, exec_args);
+            exit(0);
+        }
+        else
+        {
+            fprintf(2, "Usage: find <path> <filename>\n");
+            exit(1);
+        }
     }
     else
     {
