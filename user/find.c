@@ -9,6 +9,28 @@
 #include "kernel/fs.h"
 #include "kernel/fcntl.h"
 
+void call_file(char *path, int do_exec, int exec_argc, char **exec_args)
+{
+    if (!do_exec)
+    {
+        printf("%s\n", path);
+        return;
+    }
+
+    exec_args[exec_argc] = path;
+    exec_args[exec_argc + 1] = 0;
+    if (fork() == 0)
+    {
+        exec(exec_args[0], exec_args);
+        exit(0);
+    }
+    else
+    {
+        wait(0);
+    }
+    return;
+}
+
 void find(char *path, char *filename, int do_exec, int exec_argc, char **exec_args)
 {
     int fd, path_len, file_len;
@@ -50,7 +72,8 @@ void find(char *path, char *filename, int do_exec, int exec_argc, char **exec_ar
                     &path[path_len - file_len],
                     filename) == 0)
             {
-                printf("%s\n", path);
+                // printf("%s\n", path);
+                call_file(path, do_exec, exec_argc, exec_args);
                 return;
             }
         }
@@ -60,7 +83,8 @@ void find(char *path, char *filename, int do_exec, int exec_argc, char **exec_ar
             (strchr(&path[path_len - file_len - 1], '/')) &&
             (strcmp(&path[path_len - file_len], filename) == 0))
         {
-            printf("%s\n", path);
+            // printf("%s\n", path);
+            call_file(path, do_exec, exec_argc, exec_args);
             return;
         }
 
@@ -83,7 +107,7 @@ void find(char *path, char *filename, int do_exec, int exec_argc, char **exec_ar
                 strcpy(buf, path);
                 strcpy(buf + strlen(buf), "/");
                 strcpy(buf + strlen(buf), de.name);
-                find(buf, filename);
+                find(buf, filename, do_exec, exec_argc, exec_args);
             }
         }
         close(fd);
@@ -91,42 +115,6 @@ void find(char *path, char *filename, int do_exec, int exec_argc, char **exec_ar
         break;
     }
 }
-
-// void find_exec(char *path, char *filename, int exec_argc, char **exec_args)
-// {
-//     // keep executing find
-//     // for each time it prints to std output, append to exec_args[exec_argc]
-//     // fork and exec
-//     int p[2];
-//     pipe(p);
-
-//     char buf[256];
-
-//     if (fork() == 0) // child (exec)
-//     {
-//         close(0);    // std input
-//         dup(p[0]);   // read become std input
-//         close(p[0]); // read end
-//         close(p[1]); // write end
-//         // exec every line
-
-//         while (read(0, buf, sizeof(buf)) > 0)
-//         {
-//             exec_args[exec_argc] = buf;
-//             exec(exec_args[0], exec_args);
-//         }
-//     }
-//     else // parent
-//     {
-//         close(1);  // std output
-//         dup(p[1]); // std output goes to write
-//         close(p[0]);
-//         close(p[1]);
-//         find(path, filename);
-//         wait(0);
-//     }
-//     return;
-// }
 
 int main(int argc, char *argv[])
 {
@@ -147,7 +135,7 @@ int main(int argc, char *argv[])
             {
                 exec_args[i] = argv[i + 4];
             }
-            find_exec(argv[1], argv[2], exec_argc, exec_args);
+            find(argv[1], argv[2], 1, exec_argc, exec_args);
             exit(0);
         }
         else
@@ -158,7 +146,7 @@ int main(int argc, char *argv[])
     }
     else
     {
-        find(argv[1], argv[2]);
+        find(argv[1], argv[2], 0, 0, 0);
         exit(0);
     }
 }
